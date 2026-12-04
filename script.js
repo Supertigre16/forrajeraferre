@@ -1,7 +1,7 @@
-const SUPABASE_URL = 'https://supabase.co';
+const SUPABASE_URL = 'https://xyxafkxerbckohfrauhj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_r1jmKtvcbLS3clxnzGdmog_mw3Pb72i';
 
-const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const supabase = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storage: window.sessionStorage } }) : null;
 
 const $ = id => document.getElementById(id);
 const ADMIN_SECCIONES = ["reportes","sucursales","usuarios","compras","productos","categorias","listas","proveedores","historial","configuracion"];
@@ -66,35 +66,61 @@ if (!r || r.ok === false) throw new Error((r && r.mensaje) || "No se pudo comple
 return r;
 }
 /* ---------- Inicio y cierre de sesión ---------- */
-function ingresar(event) {
-event.preventDefault();
-const usuario = $("usuario").value.trim();
-const password = $("password").value;
-const boton = $("loginButton");
-const mensaje = $("loginMessage");
-mensaje.textContent = "";
-boton.disabled = true;
-boton.textContent = "INGRESANDO...";
-google.script.run
-.withSuccessHandler(function(respuesta) {
-boton.disabled = false;
-boton.textContent = "INGRESAR AL SISTEMA";
-if (!respuesta || respuesta.correcto === false) {
-mensaje.textContent = respuesta && respuesta.mensaje ? respuesta.mensaje : "No se pudo iniciar sesión.";
-return;
+function mostrarSesionPreparacion() {
+  const formulario = $("loginForm");
+  formulario.style.display = "none";
+  $("password").value = "";
+  let panel = $("accesoEnPreparacion");
+  if (!panel) {
+    panel = document.createElement("div");
+    panel.id = "accesoEnPreparacion";
+    panel.innerHTML = '<p>Acceso verificado. Las funciones comerciales están en proceso de migración y todavía no están disponibles.</p><div class="message" id="mensajeCerrarSesion"></div><button class="secondary-btn" id="cerrarSesionPreparacion" type="button">Cerrar sesión</button>';
+    formulario.after(panel);
+    $("cerrarSesionPreparacion").addEventListener("click", async function() {
+      const boton = $("cerrarSesionPreparacion");
+      boton.disabled = true;
+      try {
+        const resultado = await supabase.auth.signOut();
+        if (resultado.error) throw resultado.error;
+        panel.remove();
+        formulario.style.display = "";
+        $("loginMessage").textContent = "";
+      } catch (error) {
+        $("mensajeCerrarSesion").textContent = "No se pudo cerrar la sesión. Intentá nuevamente.";
+      } finally {
+        boton.disabled = false;
+      }
+    });
+  }
 }
-tokenSesion = respuesta.token || "";
-if (!tokenSesion) { mensaje.textContent = "El servidor no devolvió un token de sesión."; return; }
-usuarioActual = respuesta.usuario;
-sessionStorage.setItem("forrajera_token", tokenSesion);
-iniciarAplicacion();
-})
-.withFailureHandler(function(error) {
-boton.disabled = false;
-boton.textContent = "INGRESAR AL SISTEMA";
-mensaje.textContent = error && error.message ? error.message : "Error al conectar con el servidor.";
-})
-.iniciarSesionForrajera(usuario, password);
+async function ingresar(event) {
+  event.preventDefault();
+  const boton = $("loginButton");
+  const mensaje = $("loginMessage");
+  mensaje.textContent = "";
+  if (!supabase) {
+    mensaje.textContent = "No se pudo cargar el servicio de acceso. Recargá la página.";
+    return;
+  }
+  boton.disabled = true;
+  boton.textContent = "INGRESANDO...";
+  try {
+    const respuesta = await fetch(SUPABASE_URL + "/functions/v1/acceso-usuario", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY },
+      body: JSON.stringify({ usuario: $("usuario").value.trim(), password: $("password").value })
+    });
+    const resultado = await respuesta.json();
+    if (!respuesta.ok) throw new Error(resultado.error || "No se pudo iniciar sesión.");
+    const sesion = await supabase.auth.setSession({ access_token: resultado.access_token, refresh_token: resultado.refresh_token });
+    if (sesion.error) throw sesion.error;
+    mostrarSesionPreparacion();
+  } catch (error) {
+    mensaje.textContent = error instanceof TypeError ? "No se pudo conectar al servicio de acceso." : error.message;
+  } finally {
+    boton.disabled = false;
+    boton.textContent = "INGRESAR AL SISTEMA";
+  }
 }
 function iniciarAplicacion() {
 $("loginScreen").style.display = "none";
@@ -1826,13 +1852,18 @@ const b = e.target.closest(".add-product");
 if (b && !b.disabled) elegirProducto(b.dataset.id);
 });
 window.addEventListener("load", async function() {
-dibujarCarrito();
-renderCategorias();
-const guardado = sessionStorage.getItem("forrajera_token");
-if (!guardado) return;
-try {
-const r = await api("obtenerSesionForrajera", guardado);
-if (r && r.correcto) { tokenSesion = guardado; usuarioActual = r.usuario; iniciarAplicacion(); }
-else sessionStorage.removeItem("forrajera_token");
-} catch (e) { /* queda en el login */ }
+  dibujarCarrito();
+  renderCategorias();
+  sessionStorage.removeItem("forrajera_token");
+  if (!supabase) {
+    $("loginMessage").textContent = "No se pudo cargar el servicio de acceso. Recargá la página.";
+    return;
+  }
+  try {
+    const resultado = await supabase.auth.getSession();
+    if (resultado.error) throw resultado.error;
+    if (resultado.data.session) mostrarSesionPreparacion();
+  } catch (error) {
+    $("loginMessage").textContent = "No se pudo recuperar la sesión. Intentá ingresar nuevamente.";
+  }
 });
