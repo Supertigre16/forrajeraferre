@@ -1,7 +1,7 @@
 const SUPABASE_URL = 'https://xyxafkxerbckohfrauhj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_r1jmKtvcbLS3clxnzGdmog_mw3Pb72i';
 
-const supabase = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storage: window.sessionStorage } }) : null;
+const supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storage: window.sessionStorage } }) : null;
 
 const $ = id => document.getElementById(id);
 const ADMIN_SECCIONES = ["reportes","sucursales","usuarios","compras","productos","categorias","listas","proveedores","historial","configuracion"];
@@ -80,7 +80,7 @@ function mostrarSesionPreparacion() {
       const boton = $("cerrarSesionPreparacion");
       boton.disabled = true;
       try {
-        const resultado = await supabase.auth.signOut();
+        const resultado = await supabaseClient.auth.signOut();
         if (resultado.error) throw resultado.error;
         panel.remove();
         formulario.style.display = "";
@@ -98,7 +98,7 @@ async function ingresar(event) {
   const boton = $("loginButton");
   const mensaje = $("loginMessage");
   mensaje.textContent = "";
-  if (!supabase) {
+  if (!supabaseClient) {
     mensaje.textContent = "No se pudo cargar el servicio de acceso. Recargá la página.";
     return;
   }
@@ -112,7 +112,7 @@ async function ingresar(event) {
     });
     const resultado = await respuesta.json();
     if (!respuesta.ok) throw new Error(resultado.error || "No se pudo iniciar sesión.");
-    const sesion = await supabase.auth.setSession({ access_token: resultado.access_token, refresh_token: resultado.refresh_token });
+    const sesion = await supabaseClient.auth.setSession({ access_token: resultado.access_token, refresh_token: resultado.refresh_token });
     if (sesion.error) throw sesion.error;
     mostrarSesionPreparacion();
   } catch (error) {
@@ -1855,12 +1855,12 @@ window.addEventListener("load", async function() {
   dibujarCarrito();
   renderCategorias();
   sessionStorage.removeItem("forrajera_token");
-  if (!supabase) {
+  if (!supabaseClient) {
     $("loginMessage").textContent = "No se pudo cargar el servicio de acceso. Recargá la página.";
     return;
   }
   try {
-    const resultado = await supabase.auth.getSession();
+    const resultado = await supabaseClient.auth.getSession();
     if (resultado.error) throw resultado.error;
     if (resultado.data.session) mostrarSesionPreparacion();
   } catch (error) {
