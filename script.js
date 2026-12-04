@@ -1,3 +1,8 @@
+const SUPABASE_URL = 'https://supabase.co';
+const SUPABASE_KEY = 'sb_publishable_r1jmKtvcbLS3clxnzGdmog_mw3Pb72i';
+
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
 const $ = id => document.getElementById(id);
 const ADMIN_SECCIONES = ["reportes","sucursales","usuarios","compras","productos","categorias","listas","proveedores","historial","configuracion"];
 const MEDIOS = [["EFECTIVO","Efectivo"],["TRANSFERENCIA","Transferencia"],["TARJETA","Tarjeta"],["OTROS","Otros"]];
@@ -1831,7 +1836,3 @@ if (r && r.correcto) { tokenSesion = guardado; usuarioActual = r.usuario; inicia
 else sessionStorage.removeItem("forrajera_token");
 } catch (e) { /* queda en el login */ }
 });
-const SUPABASE_URL = 'https://supabase.co';
-const SUPABASE_KEY = 'sb_publishable_r1jmKtvcbLS3clxnzGdmog_mw3Pb72i';
-
-const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
